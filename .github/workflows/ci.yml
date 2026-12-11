@@ -1,0 +1,42 @@
+name: Dual-Layer Verification (Lean 4.36.0 + Zero-Float Python)
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  python-exact-q:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install pytest
+        run: pip install pytest
+      - name: Run zero-float exact-Q verifier and pytest AST audit
+        run: |
+          python verify_m18_zero_float.py
+          pytest -v test_m18_cert.py
+
+  lean-4-36-0:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan & Lean 4.36.0
+        run: |
+          curl https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh -sSf | sh -s -- -y --default-toolchain leanprover/lean4:v4.36.0
+          echo "$HOME/.elan/bin" >> $GITHUB_PATH
+      - name: Compile and audit axioms (0 sorryAx / 0 ofReduceBool / 0 trustCompiler)
+        run: |
+          lean --version
+          lean -o DruryArvesonMultiplierRadius.olean DruryArvesonMultiplierRadius.lean
+          LEAN_PATH=. lean AuditAxioms.lean > audit_out.txt
+          cat audit_out.txt
+          if grep -E "sorryAx|Lean\.ofReduceBool|Lean\.trustCompiler" audit_out.txt; then
+            echo "FORBIDDEN AXIOM DETECTED"
+            exit 1
+          fi
+          echo "LEAN_CI_AUDIT_OK"
