@@ -26,4 +26,7 @@ open DruryArvesonMultiplierRadius
 #print axioms bohr_p32_sos_identity
 #print axioms bohr_p32_nonneg
 #print axioms bohr_p3_phase_transition_witness
+#print axioms da_sqrt2_obstruction_witness
+#print axioms enhanced_rt_weight_strictly_dominates
+#print axioms enhanced_rt_n1_identity
 #print axioms gaussian_net_exponent_check

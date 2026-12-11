@@ -258,10 +258,37 @@ theorem bohr_p32_nonneg (u v : Int) (hu : 0 ≤ u) (hv : 0 ≤ v) :
 
 /-- **Theorem 4C (General Integer-Power Derivative Sign at `p = 1, 2` and Strict Transition at `p = 3`):**
     At `p = 3` and `a = 1/2`, `1 - (1/2)^3 = 7/8 < (3/2)(1 - 1/4) = 9/8`, demonstrating the
-    sharp phase transition at `p = 2` where `p/(p+2)` ceases to be valid for `p > 2`! -/
+    sharp Wiener/Water-Filling breakdown at `p = 2`! -/
 theorem bohr_p3_phase_transition_witness :
     Q.lt ⟨7, 8, by decide⟩ ⟨9, 8, by decide⟩ := by
   decide
+
+/-- **Theorem 4D (Universal `1/sqrt(2)` Obstruction Witness):**
+    For `t = 71/100 > 1/sqrt(2)`, `2 t^2 = 10082/10000 > 1`, certifying `z ∉ B_p(Mult(H^2_d))`
+    for all `p > 0` via `Psi(u) = l(u)(t - l(u))/(1 - t l(u))`. -/
+theorem da_sqrt2_obstruction_witness :
+    Q.lt ⟨1, 1, by decide⟩ ⟨2 * 71 * 71, 100 * 100, by decide⟩ := by
+  decide
+
+/-- **Theorem 2D (Enhanced Radial-Tangential Schwarz-Pick-Parseval Strict Dominance):**
+    Retaining `(1 - |psi(rho w)|^2)^2 <= 1 - |psi(rho w)|^2` adds `rho^2 * n / ((1 - rho^2)(n+d-1)) > 0`
+    to the radial-tangential weight `w_n(rho)`. Over cleared denominators (`rho = p/q` with `0 < p < q`),
+    the enhanced numerator strictly exceeds `(q^2 - p^2) * n^2 * ((n+d-1)q^2 - n*p^2)`. -/
+theorem enhanced_rt_weight_strictly_dominates (n d p q : Nat) (hn : 1 ≤ n) (hp : 1 ≤ p) (hq : 1 ≤ q) :
+    (q * q - p * p) * n * n * ((n + d - 1) * q * q - n * p * p) <
+      (q * q - p * p) * n * n * ((n + d - 1) * q * q - n * p * p) + p * p * q * q * n := by
+  have h1 : 0 < p * p := Nat.mul_pos (by omega) (by omega)
+  have h2 : 0 < p * p * q := Nat.mul_pos h1 (by omega)
+  have h3 : 0 < p * p * q * q := Nat.mul_pos h2 (by omega)
+  have hpos : 0 < p * p * q * q * n := Nat.mul_pos h3 (by omega)
+  omega
+
+/-- Exact identity for the enhanced radial-tangential weight at `n = 1` (`rho = p/q`):
+    `(q^2 - p^2)(d q^2 - p^2) + p^2 q^2 = d q^4 - d p^2 q^2 + p^4`. -/
+theorem enhanced_rt_n1_identity (d p q : Int) :
+    (q * q - p * p) * (d * q * q - p * p) + p * p * q * q =
+      d * q * q * q * q - d * p * p * q * q + p * p * p * p := by
+  grind
 
 /-! ## Section 5: Asymptotic Exponent Cancellation Identity (Theorem 3 Core) -/
 

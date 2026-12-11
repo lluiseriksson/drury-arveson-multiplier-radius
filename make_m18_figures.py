@@ -66,9 +66,9 @@ def solve_r_gb(d: int) -> float:
 
 def rt_bound_norm_sq(d: int, r: float, rho: float, max_n: int = 2000) -> float:
     r"""
-    Evaluate squared Radial-Tangential Kobayashi-Parseval bound:
-    (rho^2 / (1 - rho^2)) * sum_{n=1}^\infty (1/n^2) * ((n+d-1)/((n+d-1) - n*rho^2))
-                                            * binom(n+d-2, n-1) * (r/rho)^{2n}
+    Evaluate squared Enhanced Radial-Tangential Schwarz-Pick-Parseval bound:
+    (rho^2 / (1 - rho^2)) * sum_{n=1}^\infty (1 / W_n) * binom(n+d-2, n-1) * (r/rho)^{2n},
+    where W_n = n^2 * ((n+d-1) - n*rho^2)/(n+d-1) + (rho^2/(1-rho^2)) * n/(n+d-1).
     """
     if r >= rho:
         return float("inf")
@@ -79,26 +79,15 @@ def rt_bound_norm_sq(d: int, r: float, rho: float, max_n: int = 2000) -> float:
         denom = (n + d - 1) - n * rho * rho
         if denom <= 0:
             return float("inf")
-        lt = (
-            log_binom(n + d - 2, n - 1)
-            + n * log_ratio
-            - 2.0 * math.log(n)
-            + math.log(n + d - 1)
-            - math.log(denom)
-        )
+        w_n = (n * n * denom + pref * n) / (n + d - 1)
+        lt = log_binom(n + d - 2, n - 1) + n * log_ratio - math.log(w_n)
         if lt > 60.0:
             return float("inf")
         term = math.exp(lt)
         total += term
         if n > 20 and term < 1e-16 * max(total, 1.0):
-            # verify decreasing
-            lt_next = (
-                log_binom(n + d - 1, n)
-                + (n + 1) * log_ratio
-                - 2.0 * math.log(n + 1)
-                + math.log(n + d)
-                - math.log((n + d) - (n + 1) * rho * rho)
-            )
+            w_next = ((n + 1) ** 2 * ((n + d) - (n + 1) * rho * rho) + pref * (n + 1)) / (n + d)
+            lt_next = log_binom(n + d - 1, n) + (n + 1) * log_ratio - math.log(w_next)
             if lt_next < lt:
                 break
     return pref * total
@@ -112,7 +101,7 @@ def min_rt_over_rho(d: int, r: float) -> tuple[float, float]:
     if a >= b:
         return float("inf"), a
     # Coarse grid first to avoid flat tails
-    grid = np.linspace(a, b, 60)
+    grid = np.linspace(a, b, 28)
     vals = [rt_bound_norm_sq(d, r, float(g)) for g in grid]
     idx = int(np.argmin(vals))
     lo = float(grid[max(0, idx - 2)])
@@ -122,7 +111,7 @@ def min_rt_over_rho(d: int, r: float) -> tuple[float, float]:
     e = lo + phi * (hi - lo)
     fc = rt_bound_norm_sq(d, r, c)
     fe = rt_bound_norm_sq(d, r, e)
-    for _ in range(45):
+    for _ in range(25):
         if fc < fe:
             hi = e
             e = c
@@ -144,7 +133,7 @@ def solve_r_rt(d: int) -> tuple[float, float]:
     lo = solve_r_gb(d)
     hi = min(0.99, d ** (-0.25))
     best_rho = 0.7
-    for _ in range(40):
+    for _ in range(28):
         mid = 0.5 * (lo + hi)
         val, rho = min_rt_over_rho(d, mid)
         if val <= 1.0:
@@ -226,8 +215,8 @@ def main():
     # --- Figure 1: Asymptotic & Finite-d Bounds on DA_d ---
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(11.6, 4.5))
 
-    # Panel (a): Normalized DA_d / sqrt((ln d)/d) over d in [3, 50000]
-    d_grid = np.unique(np.round(np.geomspace(3, 50000, 42)).astype(int))
+    # Panel (a): Normalized DA_d / sqrt((ln d)/d) over d in [3, 25000]
+    d_grid = np.unique(np.round(np.geomspace(3, 25000, 26)).astype(int))
     norm_par = []
     norm_gb = []
     norm_rt = []
@@ -240,13 +229,13 @@ def main():
         norm_rt.append(r_rt / asym)
 
     ax1.axhline(1.0, color="#222222", linestyle="--", linewidth=1.4, label=r"Exact limit $\lim_{d\to\infty} DA_d/\sqrt{(\ln d)/d} = 1$ (Thm. 3)")
-    ax1.plot(d_grid, norm_rt, color="#004c97", linewidth=2.2, label=r"Radial–tangential Kobayashi–Parseval $r_{\mathrm{RT}}(d)$")
+    ax1.plot(d_grid, norm_rt, color="#004c97", linewidth=2.2, label=r"Enhanced Schwarz–Pick–Parseval $r_{\mathrm{RT}}(d)$")
     ax1.plot(d_grid, norm_gb, color="#008c72", linewidth=1.9, linestyle="-.", label=r"Gradient–ball series $r_{\mathrm{GB}}(d)$")
     ax1.plot(d_grid, norm_par, color="#d95f02", linewidth=1.7, linestyle=":", label=r"Closed-form Parseval $\sqrt{1 - 2^{-1/d}}$")
     ax1.fill_between(d_grid, norm_rt, 1.0, color="#004c97", alpha=0.09)
 
     ax1.set_xscale("log")
-    ax1.set_xlim(3, 50000)
+    ax1.set_xlim(3, 25000)
     ax1.set_ylim(0.20, 1.07)
     ax1.set_xlabel(r"Dimension $d$ (log scale)")
     ax1.set_ylabel(r"Normalized lower bound $r(d) / \sqrt{(\ln d)/d}$")
@@ -285,12 +274,12 @@ def main():
 
     ax2.fill_between(d_low, lo_best, up_quad, color="#56b4e9", alpha=0.14, label="Certified interval for $DA_d$")
     ax2.plot(d_low, up_quad, color="#c0272d", linewidth=2.0, marker="s", markersize=4.2, label=r"Quadratic upper bound $d^{-1/4}$ ($R(d,2)=\sqrt{d}$)")
-    ax2.plot(d_low, lo_best, color="#004c97", linewidth=2.1, marker="o", markersize=4.4, label=r"Best lower bound $\max(r_{\mathrm{CP}}, r_{\mathrm{RT}})$")
+    ax2.plot(d_low, lo_best, color="#004c97", linewidth=2.1, marker="o", markersize=4.4, label=r"Enhanced Schwarz–Pick–Parseval $r_{\mathrm{RT}}(d)$")
     ax2.plot(d_low, lo_gb, color="#008c72", linewidth=1.6, linestyle="-.", label=r"Gradient–ball $r_{\mathrm{GB}}(d)$")
     ax2.plot(d_low, lo_par, color="#d95f02", linewidth=1.5, linestyle=":", label=r"Parseval $\sqrt{1 - 2^{-1/d}}$")
 
     ax2.annotate(
-        r"$DA_2 \in [0.5424,\, 0.8409]$",
+        r"$DA_2 \in [0.5644,\, 0.8409]$",
         xy=(2.0, lo_best[0]),
         xytext=(3.2, 0.25),
         arrowprops=dict(arrowstyle="->", color="#222222", lw=0.9),
@@ -393,7 +382,7 @@ def main():
         bbox=dict(boxstyle="round,pad=0.25", fc="#ffffff", ec="#bbbbbb", alpha=0.92),
     )
     ax2.annotate(
-        r"Phase transition $p=2$" + "\n" + r"$k \leq 4/3,\ r_2 = 1/2$" + "\n(fails for $p>2$)",
+        r"Wiener/WF threshold $p=2$" + "\n" + r"$k \leq 4/3,\ r_2 = 1/2$" + "\n" + r"(exact on $0 < p \leq 2$)",
         xy=(2.0, 4.0 / 3.0),
         xytext=(1.15, 1.03),
         arrowprops=dict(arrowstyle="->", color="#c0272d", lw=0.95),

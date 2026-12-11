@@ -41,9 +41,9 @@ def test_theorem1_platonic():
 
 def test_theorem2_3_da_bounds():
     r = v.verify_theorem2_and_3_da_bounds()
-    assert r["DA2_constrained_gt_05423"]
+    assert r["DA2_enhanced_rt_gt_0564"]
     assert r["DA2_upper_lt_0841"]
-    assert r["RT_certified_d_3_4_10_100"]
+    assert r["Enhanced_RT_certified_10_dims"] == [2, 3, 4, 5, 6, 8, 10, 20, 50, 100]
 
 
 def test_theorem4_complete_pick():

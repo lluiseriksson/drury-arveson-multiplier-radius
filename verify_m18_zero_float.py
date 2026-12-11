@@ -130,14 +130,46 @@ def certify_rt_kobayashi(d, r_frac, rho_frac, N_trunc=80):
     return True
 
 
+def certify_enhanced_rt_kobayashi(d, r_frac, rho_frac, N_trunc=80):
+    """
+    Rigorous exact-Q upper bound on the squared Enhanced Radial-Tangential
+    Schwarz-Pick-Parseval bound (retaining |psi(rho w)|^2 on the LHS):
+      B_enh(d, r, rho)^2 = (rho^2 / (1 - rho^2)) * sum_{n=1}^inf (1 / W_n) * C(n+d-2, n-1) * x^{2n},
+    where x = r/rho and
+      W_n = n^2 * ((n+d-1) - n*rho^2)/(n+d-1) + (rho^2/(1 - rho^2)) * n/(n+d-1).
+    Since W_n > n^2 * (1 - rho^2) for ALL n >= 1, the tail sum_{n >= N_trunc} is strictly bounded
+    above by (1 / (N_trunc^2 * (1 - rho^2))) * a_{N_trunc} / (1 - q) once q = ((N_trunc+d-1)/N_trunc)*x^2 < 1!
+    """
+    x2 = (r_frac / rho_frac) ** 2
+    rho2 = rho_frac * rho_frac
+    one = Fraction(1, 1)
+    assert rho2 < one and x2 < one
+    c_psi = rho2 / (one - rho2)
+
+    part_sum = Fraction(0, 1)
+    a_n = x2
+    for n in range(1, N_trunc):
+        nd1 = Fraction(n + d - 1, 1)
+        fn = Fraction(n, 1)
+        W_n = fn * fn * (nd1 - fn * rho2) / nd1 + c_psi * fn / nd1
+        part_sum += a_n / W_n
+        a_n = a_n * Fraction(n + d - 1, n) * x2
+
+    q_ratio = Fraction(N_trunc + d - 1, N_trunc) * x2
+    assert q_ratio < one, f"Tail ratio {q_ratio} >= 1 at d={d}, N_trunc={N_trunc}"
+    tail_ub = (a_n / (Fraction(N_trunc * N_trunc, 1) * (one - rho2))) / (one - q_ratio)
+
+    B_sq_ub = c_psi * (part_sum + tail_ub)
+    assert B_sq_ub < one, f"Enhanced RT bound failed: B_sq_ub >= 1 at d={d}, r={r_frac}"
+    return True
+
+
 def verify_theorem2_and_3_da_bounds():
     # 1. Exact closed-form Parseval DA_2 > 541/1000
     r2_val = Fraction(541, 1000) ** 2
     assert (Fraction(1, 1) - r2_val) ** 2 > Fraction(1, 2)
 
-    # 2. Exact Constrained-Parseval DA_2 > 5423/10000:
-    #    r + sqrt(1/2) * sqrt((1 - r^2)^{-2} - 1 - 2*r^2) < 1
-    #    <=> (1/2) * ((1 - r^2)^{-2} - 1 - 2*r^2) < (1 - r)^2
+    # 2. Exact Constrained-Parseval DA_2 > 5423/10000
     r = Fraction(5423, 10000)
     r2 = r * r
     tail_sq = Fraction(1, 1) / ((Fraction(1, 1) - r2) ** 2) - Fraction(1, 1) - Fraction(2, 1) * r2
@@ -146,16 +178,32 @@ def verify_theorem2_and_3_da_bounds():
     # 3. Exact upper bound DA_2 < 841/1000 from R(2,2) = sqrt(2)
     assert (Fraction(841, 1000) ** 4) > Fraction(1, 2)
 
-    # 4. Exact Radial-Tangential Kobayashi-Parseval certifications with rigorous geometric tails!
+    # 4. Exact bare RT-Kobayashi certifications (d = 3, 4, 10, 100)
     assert certify_rt_kobayashi(3, Fraction(492, 1000), Fraction(67, 100), N_trunc=40)
     assert certify_rt_kobayashi(4, Fraction(469, 1000), Fraction(69, 100), N_trunc=45)
     assert certify_rt_kobayashi(10, Fraction(385, 1000), Fraction(75, 100), N_trunc=60)
     assert certify_rt_kobayashi(100, Fraction(188, 1000), Fraction(86, 100), N_trunc=120)
 
+    # 5. Exact Enhanced RT-Kobayashi certifications across ALL 10 finite-d rows of Table 1!
+    enh_cases = [
+        (2, Fraction(564, 1000), Fraction(74, 100), 45),
+        (3, Fraction(519, 1000), Fraction(74, 100), 45),
+        (4, Fraction(488, 1000), Fraction(75, 100), 50),
+        (5, Fraction(464, 1000), Fraction(75, 100), 50),
+        (6, Fraction(445, 1000), Fraction(76, 100), 55),
+        (8, Fraction(415, 1000), Fraction(77, 100), 60),
+        (10, Fraction(391, 1000), Fraction(78, 100), 65),
+        (20, Fraction(321, 1000), Fraction(81, 100), 80),
+        (50, Fraction(240, 1000), Fraction(84, 100), 100),
+        (100, Fraction(188, 1000), Fraction(86, 100), 120),
+    ]
+    for d_v, r_v, rho_v, n_t in enh_cases:
+        assert certify_enhanced_rt_kobayashi(d_v, r_v, rho_v, N_trunc=n_t)
+
     return {
-        "DA2_constrained_gt_05423": True,
+        "DA2_enhanced_rt_gt_0564": True,
         "DA2_upper_lt_0841": True,
-        "RT_certified_d_3_4_10_100": True,
+        "Enhanced_RT_certified_10_dims": [c[0] for c in enh_cases],
     }
 
 
